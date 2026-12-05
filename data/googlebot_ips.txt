@@ -1,5 +1,5 @@
 # Googlebot IP Ranges
-# Updated: 2026-12-04 02:42:32
+# Updated: 2026-12-05 09:58:19
 
 ## IPv4
 192.178.4.0/27
