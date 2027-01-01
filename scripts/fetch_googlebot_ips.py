@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import requests
 import os
@@ -6,7 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 # Configuration
-SOURCE_URL = "https://raw.githubusercontent.com/aminvakil/google-ip-list/main/googlebot.json"
+SOURCE_URL = "https://developers.google.com/static/search/apis/ipranges/googlebot.json"
+REQUEST_TIMEOUT = 30
 DATA_DIR = Path("data")
 OUTPUT_JSON = DATA_DIR / "googlebot_ips.json"
 OUTPUT_CSV = DATA_DIR / "googlebot_ips.csv"
@@ -15,9 +17,19 @@ OUTPUT_TXT = DATA_DIR / "googlebot_ips.txt"
 def fetch_data(url):
     """Fetch JSON data from the source URL."""
     print(f"Fetching data from {url}...")
-    response = requests.get(url)
+    response = requests.get(url, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
     return response.json()
+
+def validate_prefix(value, network_type):
+    """Validate that a prefix is a CIDR of the expected address family."""
+    if not isinstance(value, str):
+        raise ValueError(f"Invalid CIDR prefix: {value!r}")
+    try:
+        network_type(value)
+    except ValueError as exc:
+        raise ValueError(f"Invalid CIDR prefix: {value!r}") from exc
+    return value
 
 def process_ips(data):
     """Process the JSON data into a flat list of CIDRs."""
@@ -28,9 +40,9 @@ def process_ips(data):
     prefixes = data.get("prefixes", [])
     for item in prefixes:
         if "ipv4Prefix" in item:
-            ipv4_prefixes.append(item["ipv4Prefix"])
+            ipv4_prefixes.append(validate_prefix(item["ipv4Prefix"], ipaddress.IPv4Network))
         elif "ipv6Prefix" in item:
-            ipv6_prefixes.append(item["ipv6Prefix"])
+            ipv6_prefixes.append(validate_prefix(item["ipv6Prefix"], ipaddress.IPv6Network))
             
     return ipv4_prefixes, ipv6_prefixes
 
